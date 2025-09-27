@@ -1,0 +1,39 @@
+TARGET = httpsget.x
+
+all: $(TARGET)
+
+CROSS_COMPILE ?= m68k-xelf-
+
+CC = $(CROSS_COMPILE)gcc
+LD = $(CC)
+
+CFLAGS = -Wall -O2 -g $(INC)
+LDFLAGS =
+
+AXTLS_DIR = axtls
+AXTLS_INCLUDE = axtls-include
+
+INC += -I. -I$(AXTLS_INCLUDE) -I$(AXTLS_DIR)/ssl -I$(AXTLS_DIR)/crypto
+
+SRCS += $(addprefix $(AXTLS_DIR)/, \
+	ssl/asn1.c \
+	ssl/loader.c \
+	ssl/tls1.c \
+	ssl/tls1_svr.c \
+	ssl/tls1_clnt.c \
+	ssl/x509.c \
+	crypto/aes.c \
+	crypto/bigint.c \
+	crypto/crypto_misc.c \
+	crypto/hmac.c \
+	crypto/md5.c \
+	crypto/rsa.c \
+	crypto/sha1.c \
+)
+
+OBJS = $(SRCS:.c=.o)
+
+$(TARGET): $(OBJS)
+
+clean:
+	-rm -f $(OBJS) $(TARGET)
