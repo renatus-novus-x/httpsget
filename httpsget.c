@@ -27,12 +27,18 @@ int main(int argc, char **argv)
     int status_code;
     char *html_body;
     int i;
-    
 
     // デフォルト値のリセット（オプション処理後）
     hostname = "www.yahoo.co.jp";
     path = "/";
     port = 443;
+
+    if (argc >= 2) {
+        hostname = argv[1];
+    }
+    if (argc >= 3) {
+        path = argv[2];
+    }
 
     printf("Connecting to %s:%d%s\n", hostname, port, path);
     
@@ -46,7 +52,7 @@ int main(int argc, char **argv)
     printf("Host resolved to: %s\n", inet_ntoa(*(struct in_addr*)host_entry->h_addr_list[0]));
     
     // ソケットの作成
-    client_fd = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    client_fd = socket(AF_INET, SOCK_STREAM, 0);
     if (client_fd < 0) {
         perror("socket() failed");
         return 1;
@@ -115,10 +121,14 @@ int main(int argc, char **argv)
     uint8_t *ptr;
 
     int res;
-    do {
+    while (1) {
         res = ssl_read(ssl_sock, &ptr);
+        if (res < 0) {
+            break;
+        }
+//        printf("Received %d bytes\n", res);
         write(1, ptr, res);
-    } while (res >= 0);
+    }
 
     ssl_free(ssl_sock);
     ssl_ctx_free(ssl_ctx);

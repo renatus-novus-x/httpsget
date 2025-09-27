@@ -2,13 +2,14 @@ TARGET = httpsget.x
 
 all: $(TARGET)
 
-#CROSS_COMPILE ?= m68k-xelf-
+CROSS_COMPILE ?= m68k-xelf-
 
 CC = $(CROSS_COMPILE)gcc
 LD = $(CC)
 
 CFLAGS = -Wall -O2 -g $(INC)
-LDFLAGS =
+LDFLAGS = $(LIBS)
+LIBS = -lsocket
 
 AXTLS_DIR = axtls
 AXTLS_INCLUDE = axtls-include
@@ -38,6 +39,9 @@ OBJS = $(SRCS:.c=.o)
 
 $(TARGET): $(OBJS)
 	$(LD) -o $@ $^ $(LDFLAGS)
+
+linux unix:
+	$(MAKE) CROSS_COMPILE= LIBS=
 
 clean:
 	-rm -f $(OBJS) $(TARGET) $(TARGET).elf
