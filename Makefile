@@ -2,7 +2,7 @@ TARGET = httpsget.x
 
 all: $(TARGET)
 
-CROSS_COMPILE ?= m68k-xelf-
+#CROSS_COMPILE ?= m68k-xelf-
 
 CC = $(CROSS_COMPILE)gcc
 LD = $(CC)
@@ -14,6 +14,8 @@ AXTLS_DIR = axtls
 AXTLS_INCLUDE = axtls-include
 
 INC += -I. -I$(AXTLS_INCLUDE) -I$(AXTLS_DIR)/ssl -I$(AXTLS_DIR)/crypto
+
+SRCS += httpsget.c
 
 SRCS += $(addprefix $(AXTLS_DIR)/, \
 	ssl/asn1.c \
@@ -29,11 +31,13 @@ SRCS += $(addprefix $(AXTLS_DIR)/, \
 	crypto/md5.c \
 	crypto/rsa.c \
 	crypto/sha1.c \
+	crypto/sha256.c \
 )
 
 OBJS = $(SRCS:.c=.o)
 
 $(TARGET): $(OBJS)
+	$(LD) -o $@ $^ $(LDFLAGS)
 
 clean:
-	-rm -f $(OBJS) $(TARGET)
+	-rm -f $(OBJS) $(TARGET) $(TARGET).elf
