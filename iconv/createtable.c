@@ -39,7 +39,7 @@ static int s2u(int s)
   if (s < 0x100) {
     inbuf[0] = s;
     src_len = 1;
-  } else {
+  } else if (s < 0xf000) {  /* exclude JIS X 0213 plane 2 */
     inbuf[0] = s >> 8;
     inbuf[1] = s;
     src_len = 2;
@@ -76,10 +76,15 @@ static int u2s(int u)
 
   if (res < 0)
     return -1;
-  if (dst_len == sizeof(outbuf) - 1)
+  if (dst_len == sizeof(outbuf) - 1) {
     return outbuf[0];
-  else
-    return (outbuf[0] << 8) | outbuf[1];
+  } else {
+    int res = (outbuf[0] << 8) | outbuf[1];
+    if (res < 0xf000)  /* exclude JIS X 0213 plane 2 */
+      return res;
+    else
+      return -1;
+  }
 }
 
 static void create_upper(FILE *fp, int8_t *ix, int (*conv)(int))
