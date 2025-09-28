@@ -7,16 +7,18 @@ CROSS_COMPILE ?= m68k-xelf-
 CC = $(CROSS_COMPILE)gcc
 LD = $(CC)
 
-CFLAGS = -Wall -O2 -g $(INC)
+CFLAGS = -Wall -O2 -g $(INC) $(DEFS)
 LDFLAGS = $(LIBS)
 LIBS = -lsocket
 
 AXTLS_DIR = axtls
 AXTLS_INCLUDE = axtls-include
 
-INC += -I. -I$(AXTLS_INCLUDE) -I$(AXTLS_DIR)/ssl -I$(AXTLS_DIR)/crypto
+INC += -I. -I$(AXTLS_INCLUDE) -I$(AXTLS_DIR)/ssl -I$(AXTLS_DIR)/crypto -Iiconv
+DEFS += -DICONV_ONLY_U2S
 
-SRCS += httpsget.c
+SRCS += httpsget.c \
+	iconv/iconv_mini.c
 
 SRCS += $(addprefix $(AXTLS_DIR)/, \
 	ssl/asn1.c \

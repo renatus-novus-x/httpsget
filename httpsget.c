@@ -9,10 +9,12 @@
 #include <errno.h>
 #include <ctype.h>
 #include "ssl.h"
+#include "iconv/iconv_mini.h"
 
 char request[65536];
 char response[65536];
 char buffer[4096];
+char obuffer[4096];
 
 int main(int argc, char **argv)
 {
@@ -127,7 +129,12 @@ int main(int argc, char **argv)
             break;
         }
 //        printf("Received %d bytes\n", res);
-        write(1, ptr, res);
+        uint8_t *p = ptr;
+        size_t len = res;
+        uint8_t *op = (uint8_t *)obuffer;
+        size_t olen = sizeof(obuffer);
+        iconv_u2s((char **)&p, &len, (char **)&op, &olen);
+        fwrite(obuffer, 1, sizeof(obuffer) - olen, stdout);
     }
 
     ssl_free(ssl_sock);
