@@ -126,28 +126,7 @@ void parse_html(char *html_content) {
         
         // タグ内でない場合は文字をコピー
         if (!in_tag && !in_script && !in_style) {
-            // HTMLエンティティの簡単な変換
-            if (strncmp((char*)src, "&lt;", 4) == 0) {
-                *dst++ = '<';
-                src += 4;
-                consecutive_spaces = 0;
-            } else if (strncmp((char*)src, "&gt;", 4) == 0) {
-                *dst++ = '>';
-                src += 4;
-                consecutive_spaces = 0;
-            } else if (strncmp((char*)src, "&amp;", 5) == 0) {
-                *dst++ = '&';
-                src += 5;
-                consecutive_spaces = 0;
-            } else if (strncmp((char*)src, "&quot;", 6) == 0) {
-                *dst++ = '"';
-                src += 6;
-                consecutive_spaces = 0;
-            } else if (strncmp((char*)src, "&nbsp;", 6) == 0) {
-                *dst++ = ' ';
-                src += 6;
-                consecutive_spaces = 1;
-            } else if (isspace(*src)) {
+            if (isspace(*src)) {
                 // 連続する空白文字を1つのスペースに変換
                 if (!consecutive_spaces) {
                     *dst++ = ' ';
@@ -160,6 +139,132 @@ void parse_html(char *html_content) {
             }
         } else {
             src++;
+        }
+    }
+    
+    *dst = '\0';
+}
+
+/*
+ * HTML実体参照を文字コードに変換
+ */
+void decode_html_entities(char *text) {
+    char *src = text;
+    char *dst = text;
+    
+    while (*src) {
+        if (*src == '&') {
+            // よく使われる実体参照を変換
+            if (strncmp(src, "&lt;", 4) == 0) {
+                *dst++ = '<';
+                src += 4;
+            } else if (strncmp(src, "&gt;", 4) == 0) {
+                *dst++ = '>';
+                src += 4;
+            } else if (strncmp(src, "&amp;", 5) == 0) {
+                *dst++ = '&';
+                src += 5;
+            } else if (strncmp(src, "&quot;", 6) == 0) {
+                *dst++ = '"';
+                src += 6;
+            } else if (strncmp(src, "&apos;", 6) == 0) {
+                *dst++ = '\'';
+                src += 6;
+            } else if (strncmp(src, "&nbsp;", 6) == 0) {
+                // 改行なしスペース (U+00A0) -> UTF-8: 0xC2 0xA0
+                *dst++ = 0xC2;
+                *dst++ = 0xA0;
+                src += 6;
+            } else if (strncmp(src, "&copy;", 6) == 0) {
+                // copyright symbol (U+00A9) -> UTF-8: 0xC2 0xA9
+                *dst++ = 0xC2;
+                *dst++ = 0xA9;
+                src += 6;
+            } else if (strncmp(src, "&reg;", 5) == 0) {
+                // registered trademark symbol (U+00AE) -> UTF-8: 0xC2 0xAE
+                *dst++ = 0xC2;
+                *dst++ = 0xAE;
+                src += 5;
+            } else if (strncmp(src, "&trade;", 7) == 0) {
+                // trademark symbol (U+2122) -> UTF-8: 0xE2 0x84 0xA2
+                *dst++ = 0xE2;
+                *dst++ = 0x84;
+                *dst++ = 0xA2;
+                src += 7;
+            } else if (strncmp(src, "&yen;", 5) == 0) {
+                // yen sign (U+00A5) -> UTF-8: 0xC2 0xA5
+                *dst++ = 0xC2;
+                *dst++ = 0xA5;
+                src += 5;
+            } else if (strncmp(src, "&euro;", 6) == 0) {
+                // euro sign (U+20AC) -> UTF-8: 0xE2 0x82 0xAC
+                *dst++ = 0xE2;
+                *dst++ = 0x82;
+                *dst++ = 0xAC;
+                src += 6;
+            } else if (strncmp(src, "&pound;", 7) == 0) {
+                // pound sign (U+00A3) -> UTF-8: 0xC2 0xA3
+                *dst++ = 0xC2;
+                *dst++ = 0xA3;
+                src += 7;
+            } else if (strncmp(src, "&cent;", 6) == 0) {
+                // cent sign (U+00A2) -> UTF-8: 0xC2 0xA2
+                *dst++ = 0xC2;
+                *dst++ = 0xA2;
+                src += 6;
+            } else if (strncmp(src, "&deg;", 5) == 0) {
+                // degree sign (U+00B0) -> UTF-8: 0xC2 0xB0
+                *dst++ = 0xC2;
+                *dst++ = 0xB0;
+                src += 5;
+                src += 7;
+            } else if (src[1] == '#') {
+                // 数値文字参照 &#nnn; または &#xhex;
+                char *end_ptr;
+                unsigned long code;
+                if (src[2] == 'x' || src[2] == 'X') {
+                    // 16進数
+                    code = strtoul(src + 3, &end_ptr, 16);
+                } else {
+                    // 10進数
+                    code = strtoul(src + 2, &end_ptr, 10);
+                }
+                
+                if (*end_ptr == ';' && code > 0) {
+                    // UTF-8文字をバイト列に変換
+                    if (code < 0x80) {
+                        // 1バイト文字 (ASCII)
+                        *dst++ = (char)code;
+                    } else if (code < 0x800) {
+                        // 2バイト文字
+                        *dst++ = (char)(0xC0 | (code >> 6));
+                        *dst++ = (char)(0x80 | (code & 0x3F));
+                    } else if (code < 0x10000) {
+                        // 3バイト文字
+                        *dst++ = (char)(0xE0 | (code >> 12));
+                        *dst++ = (char)(0x80 | ((code >> 6) & 0x3F));
+                        *dst++ = (char)(0x80 | (code & 0x3F));
+                    } else if (code < 0x110000) {
+                        // 4バイト文字
+                        *dst++ = (char)(0xF0 | (code >> 18));
+                        *dst++ = (char)(0x80 | ((code >> 12) & 0x3F));
+                        *dst++ = (char)(0x80 | ((code >> 6) & 0x3F));
+                        *dst++ = (char)(0x80 | (code & 0x3F));
+                    } else {
+                        // 無効なコードポイント
+                        *dst++ = '?';
+                    }
+                    src = end_ptr + 1;
+                } else {
+                    // 無効な数値文字参照はそのまま
+                    *dst++ = *src++;
+                }
+            } else {
+                // 未知の実体参照はそのまま
+                *dst++ = *src++;
+            }
+        } else {
+            *dst++ = *src++;
         }
     }
     
@@ -333,6 +438,11 @@ int main(int argc, char **argv)
     *outbuf = 0;
 
     char *html_body = extract_html_body((char *)sbuffer);
+
+    // HTML実体参照をデコード
+    decode_html_entities((char *)sbuffer);
+
+    fwrite(sbuffer, 1, html_body - (char *)sbuffer, stdout);
 
     parse_html(html_body);
     printf("%s", html_body);
