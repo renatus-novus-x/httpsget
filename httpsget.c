@@ -548,34 +548,35 @@ int main(int argc, char **argv)
 
     uint8_t *sbuffer = NULL;
 
-    // HTMLのパースと表示
+    // HTMLのパース
     if (!raw_mode) {
         parse_html(html_body, sjis_mode);
+    }
+
+    // UTF-8 -> Shift_JIS変換
+    if (!sjis_mode) {
         size_t html_body_len = strlen(html_body);
-
-        if (!sjis_mode) {
-            sbuffer = malloc(html_body_len);
-            if (sbuffer == NULL) {
-                fprintf(stderr, "Error: Memory allocation failed\n");
-                return 1;
-            }
-
-            uint8_t *inbuf = (uint8_t *)html_body;
-            size_t inbytesleft = html_body_len;
-            uint8_t *outbuf = sbuffer;
-            size_t outbytesleft = html_body_len;
-
-            do {
-                int res = iconv_u2s((char **)&inbuf, &inbytesleft, (char **)&outbuf, &outbytesleft);
-                if (res < 0) {
-                    inbuf++;
-                    inbytesleft--;
-                }
-            } while ((char *)inbuf < html_body + html_body_len);
-            *outbuf = 0;
-
-            html_body = (char *)sbuffer;
+        sbuffer = malloc(html_body_len);
+        if (sbuffer == NULL) {
+            fprintf(stderr, "Error: Memory allocation failed\n");
+            return 1;
         }
+
+        uint8_t *inbuf = (uint8_t *)html_body;
+        size_t inbytesleft = html_body_len;
+        uint8_t *outbuf = sbuffer;
+        size_t outbytesleft = html_body_len;
+
+        do {
+            int res = iconv_u2s((char **)&inbuf, &inbytesleft, (char **)&outbuf, &outbytesleft);
+            if (res < 0) {
+                inbuf++;
+                inbytesleft--;
+            }
+        } while ((char *)inbuf < html_body + html_body_len);
+        *outbuf = 0;
+
+        html_body = (char *)sbuffer;
     }
 
     if (paging_mode) {
