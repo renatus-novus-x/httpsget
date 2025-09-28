@@ -136,21 +136,25 @@ int main()
 
   /* create ShiftJIS to UTF-16 table */
 
+  fprintf(fp, "#ifndef ICONV_ONLY_U2S\n\n");
   fprintf(fp, "static int8_t s2u_upper[] = {\n");
   create_upper(fp, ix, s2u);
   fprintf(fp, "};\n\n");
   fprintf(fp, "static uint16_t s2u_lower[][256] = {\n");
   create_lower(fp, ix, s2u);
   fprintf(fp, "};\n\n");
+  fprintf(fp, "#endif /* !ICONV_ONLY_U2S */\n\n");
 
   /* create UTF-16 to ShiftJIS table */
 
+  fprintf(fp, "#ifndef ICONV_ONLY_S2U\n\n");
   fprintf(fp, "static int8_t u2s_upper[] = {\n");
   create_upper(fp, ix, u2s);
   fprintf(fp, "};\n\n");
   fprintf(fp, "static uint16_t u2s_lower[][256] = {\n");
   create_lower(fp, ix, u2s);
   fprintf(fp, "};\n\n");
+  fprintf(fp, "#endif /* !ICONV_ONLY_S2U */\n\n");
 
   fclose(fp);
 

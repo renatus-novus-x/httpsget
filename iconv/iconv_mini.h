@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023 Yuichi Nakamura (@yunkya2)
+ * Copyright (c) 2023,2025 Yuichi Nakamura (@yunkya2)
  *
  * The MIT License (MIT)
  *
@@ -27,9 +27,22 @@
 
 #include <stddef.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#ifndef ICONV_ONLY_U2S
 int iconv_s2u(char **src_buf, size_t *src_len,
               char **dst_buf, size_t *dst_len);
+#endif
+
+#ifndef ICONV_ONLY_S2U
 int iconv_u2s(char **src_buf, size_t *src_len,
               char **dst_buf, size_t *dst_len);
+#endif
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* _ICONV_MINI_H_ */

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023 Yuichi Nakamura (@yunkya2)
+ * Copyright (c) 2023,2025 Yuichi Nakamura (@yunkya2)
  *
  * The MIT License (MIT)
  *
@@ -26,6 +26,8 @@
 #include <stddef.h>
 #include "iconv_table.h"
 
+#ifndef ICONV_ONLY_U2S
+
 int iconv_s2u(char **src_buf, size_t *src_len,
               char **dst_buf, size_t *dst_len)
 {
@@ -33,7 +35,7 @@ int iconv_s2u(char **src_buf, size_t *src_len,
     uint16_t s;
     uint8_t c = *(*src_buf)++;
     (*src_len)--;
-    if ((c >= 0x80 && c <= 0x9f) || (c >= 0xe0 && c <= 0xff)) {
+    if ((c >= 0x80 && c <= 0x9f) || (c >= 0xe0)) {
       if ((*src_len) <= 0)
         return -1;
       uint8_t c2 = *(*src_buf)++;
@@ -71,6 +73,10 @@ int iconv_s2u(char **src_buf, size_t *src_len,
   }
   return 0;
 }
+
+#endif /* !ICONV_ONLY_U2S */
+
+#ifndef ICONV_ONLY_S2U
 
 int iconv_u2s(char **src_buf, size_t *src_len,
               char **dst_buf, size_t *dst_len)
@@ -127,3 +133,5 @@ int iconv_u2s(char **src_buf, size_t *src_len,
   }
   return 0;
 }
+
+#endif /* !ICONV_ONLY_S2U */

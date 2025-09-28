@@ -1,6 +1,8 @@
 /* automatically created by createtable.c */
 #include <stdint.h>
 
+#ifndef ICONV_ONLY_U2S
+
 static int8_t s2u_upper[] = {
       0,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  /* 0x0000 */
      -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  /* 0x1000 */
@@ -796,6 +798,10 @@ static uint16_t s2u_lower[][256] = {
     0x2171, 0x2172, 0x2173, 0x2174, 0x2175, 0x2176, 0x2177, 0x2178, 0x2179, 0xffe2, 0xffe4, 0xff07, 0xff02,      0,      0,      0,  /* 0xeef0 */
   },
 };
+
+#endif /* !ICONV_ONLY_U2S */
+
+#ifndef ICONV_ONLY_S2U
 
 static int8_t u2s_upper[] = {
       0,  -1,  -1,   1,   2,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  /* 0x0000 */
@@ -2546,4 +2552,6 @@ static uint16_t u2s_lower[][256] = {
          0,      0,      0,      0,      0,      0,      0,      0,      0,      0,      0,      0,      0,      0,      0,      0,  /* 0xfff0 */
   },
 };
+
+#endif /* !ICONV_ONLY_S2U */
 
