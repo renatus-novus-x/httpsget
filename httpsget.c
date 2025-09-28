@@ -306,6 +306,7 @@ void help(const char *name)
         "  -h, --help           Show this help message and exit\n"
         "  -H, --show-header    Show HTTP response header\n"
         "  -r, --raw            Display raw HTML without parsing\n"
+        "  -s, --sjis           No UTF-8 -> SJIS conversion\n"
     , name);
     exit(0);
 }
@@ -322,6 +323,7 @@ int main(int argc, char **argv)
     int bytes_sent;
     int show_header = 0;
     int raw_mode = 0;
+    int sjis_mode = 0;
     int http_mode = 0;
 
     path = "/";
@@ -334,6 +336,8 @@ int main(int argc, char **argv)
             show_header = 1;
         } else if (strcmp(argv[i], "-r") == 0 || strcmp(argv[i], "--raw") == 0) {
             raw_mode = 1;
+        } else if (strcmp(argv[i], "-s") == 0 || strcmp(argv[i], "--sjis") == 0) {
+            sjis_mode = 1;
         } else if (argv[i][0] == '-') {
             fprintf(stderr, "Error: Unknown option %s\n", argv[i]);
             return 1;
@@ -409,27 +413,33 @@ int main(int argc, char **argv)
     
     printf("Connected to server successfully\n");
 
+    SSL_CTX *ssl_ctx = NULL;
+    SSL_EXTENSIONS *ext = NULL;
+    SSL *ssl_sock = NULL;
+
+    if (!http_mode) {
 #ifdef __human68k__
-    struct iocs_time tm1, tm2;
-    tm1 = _iocs_ontime();
+        struct iocs_time tm1, tm2;
+        tm1 = _iocs_ontime();
 #endif
 
-    SSL_CTX *ssl_ctx = ssl_ctx_new(SSL_SERVER_VERIFY_LATER, SSL_DEFAULT_CLNT_SESS);
-    SSL_EXTENSIONS *ext = ssl_ext_new();
-    SSL *ssl_sock = ssl_client_new(ssl_ctx, client_fd, NULL, 0, ext);
+        ssl_ctx = ssl_ctx_new(SSL_SERVER_VERIFY_LATER, SSL_DEFAULT_CLNT_SESS);
+        ext = ssl_ext_new();
+        ssl_sock = ssl_client_new(ssl_ctx, client_fd, NULL, 0, ext);
 
-    int r = ssl_handshake_status(ssl_sock);
-    printf("SSL connection %s: ", r == SSL_OK ? "established" : "failed");
+        int r = ssl_handshake_status(ssl_sock);
+        printf("SSL connection %s: ", r == SSL_OK ? "established" : "failed");
 #ifdef __human68k__
-    tm2 = _iocs_ontime();
-    printf("time=%dms ", (tm2.sec - tm1.sec) * 10);
+        tm2 = _iocs_ontime();
+        printf("time=%dms ", (tm2.sec - tm1.sec) * 10);
 #endif
-    printf("status=%d\n\n", r);
-    if (r != SSL_OK) {
-        ssl_free(ssl_sock);
-        ssl_ctx_free(ssl_ctx);
-        close(client_fd);
-        return 1;
+        printf("status=%d\n\n", r);
+        if (r != SSL_OK) {
+            ssl_free(ssl_sock);
+            ssl_ctx_free(ssl_ctx);
+            close(client_fd);
+            return 1;
+        }
     }
 
     // HTTP GETリクエストの作成
@@ -448,11 +458,17 @@ int main(int argc, char **argv)
     printf("--------------------\n\n");
 
     // HTTPリクエストを送信
-    bytes_sent = ssl_write(ssl_sock, request, strlen((char *)request));
+    if (!http_mode) {
+        bytes_sent = ssl_write(ssl_sock, request, strlen((char *)request));
+    } else {
+        bytes_sent = send(client_fd, request, strlen((char *)request), 0);
+    }
     if (bytes_sent < 0) {
         printf("ssl_write() failed: %d\n", bytes_sent);
-        ssl_free(ssl_sock);
-        ssl_ctx_free(ssl_ctx);
+        if (!http_mode) {
+            ssl_free(ssl_sock);
+            ssl_ctx_free(ssl_ctx);
+        }
         close(client_fd);
         return 1;
     }
@@ -472,8 +488,22 @@ int main(int argc, char **argv)
 
     int res;
     while (1) {
+        uint8_t recv_buffer[4096];
         uint8_t *ptr;
-        res = ssl_read(ssl_sock, &ptr);
+
+        if (!http_mode) {
+            res = ssl_read(ssl_sock, &ptr);
+        } else {
+            res = recv(client_fd, recv_buffer, sizeof(recv_buffer) - 1, 0);
+            ptr = recv_buffer;
+            if (res == 0) {
+                res = SSL_CLOSE_NOTIFY;
+                break;
+            } else if (res > 0) {
+                recv_buffer[res] = 0;
+            }
+        }
+
         if (res < 0) {
             break;
         }
@@ -491,48 +521,61 @@ int main(int argc, char **argv)
     if (res != SSL_CLOSE_NOTIFY && res != SSL_ERROR_CONN_LOST) {
         printf("ssl_read() failed: %d\n", res);
         free(buffer);
-        ssl_free(ssl_sock);
-        ssl_ctx_free(ssl_ctx);
+        if (!http_mode) {
+            ssl_free(ssl_sock);
+            ssl_ctx_free(ssl_ctx);
+        }
         close(client_fd);
         return 1;
     }
 
-    ssl_free(ssl_sock);
-    ssl_ctx_free(ssl_ctx);
+    if (!http_mode) {
+        ssl_free(ssl_sock);
+        ssl_ctx_free(ssl_ctx);
+    }
     close(client_fd);
 
-    // HTML実体参照をデコード
-    decode_html_entities((char *)buffer);
+    if (!raw_mode) {
+        // HTML実体参照をデコード
+        decode_html_entities((char *)buffer);
 
-    uint8_t *sbuffer = malloc(buffer_size);
+        uint8_t *sbuffer = malloc(buffer_size);
+        if (!sjis_mode) {
+            uint8_t *inbuf = buffer;
+            size_t inbytesleft = buffer_size;
+            uint8_t *outbuf = sbuffer;
+            size_t outbytesleft = buffer_size;
 
-    uint8_t *inbuf = buffer;
-    size_t inbytesleft = buffer_size;
-    uint8_t *outbuf = sbuffer;
-    size_t outbytesleft = buffer_size;
-
-    do {
-        int res = iconv_u2s((char **)&inbuf, &inbytesleft, (char **)&outbuf, &outbytesleft);
-        if (res < 0) {
-            inbuf++;
-            inbytesleft--;
+            do {
+                int res = iconv_u2s((char **)&inbuf, &inbytesleft, (char **)&outbuf, &outbytesleft);
+                if (res < 0) {
+                    inbuf++;
+                    inbytesleft--;
+                }
+            } while (inbuf < buffer + buffer_size);
+            *outbuf = 0;
+        } else {
+            memcpy(sbuffer, buffer, buffer_size);
         }
-    } while (inbuf < buffer + buffer_size);
-    *outbuf = 0;
 
-    char *html_body = extract_html_body((char *)sbuffer);
+        char *html_body = extract_html_body((char *)sbuffer);
 
-    if (show_header) {
-        printf("--------------------\n");
-        fwrite(sbuffer, 1, html_body - (char *)sbuffer, stdout);
-        printf("--------------------\n\n");
+        parse_html(html_body);
+
+        if (show_header) {
+            printf("--------------------\n");
+            fwrite(sbuffer, 1, html_body - (char *)sbuffer, stdout);
+            printf("--------------------\n\n");
+        }
+
+        printf("%s", html_body);
+
+        free(sbuffer);
+    } else {
+        printf("%s", buffer);
     }
 
-    parse_html(html_body);
-    printf("%s", html_body);
-
     free(buffer);
-    free(sbuffer);
 
     return 0;
 }
