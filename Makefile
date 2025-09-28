@@ -7,7 +7,7 @@ CROSS_COMPILE ?= m68k-xelf-
 CC = $(CROSS_COMPILE)gcc
 LD = $(CC)
 
-CFLAGS = -Wall -O2 -g $(INC) $(DEFS)
+CFLAGS = -Wall -O2 -g $(INC) $(DEFS) -MMD -MP
 LDFLAGS = $(LIBS)
 LIBS = -lsocket
 
@@ -19,6 +19,8 @@ DEFS += -DICONV_ONLY_U2S -DCONFIG_M68K_ASM
 
 SRCS += httpsget.c \
 	iconv/iconv_mini.c
+
+$(AXTLS_DIR)/%.o: CFLAGS += -Wno-all
 
 SRCS += $(addprefix $(AXTLS_DIR)/, \
 	ssl/asn1.c \
@@ -38,6 +40,10 @@ SRCS += $(addprefix $(AXTLS_DIR)/, \
 )
 
 OBJS = $(SRCS:.c=.o)
+DEPS = $(SRCS:.c=.d)
+
+%.o: %.c
+	$(CC) $(CFLAGS) -c -o $@ $<
 
 $(TARGET): $(OBJS)
 	$(LD) -o $@ $^ $(LDFLAGS)
@@ -46,4 +52,8 @@ linux unix:
 	$(MAKE) CROSS_COMPILE= LIBS= DEFS=-UCONFIG_M68K_ASM
 
 clean:
-	-rm -f $(OBJS) $(TARGET) $(TARGET).elf
+	-rm -f $(OBJS) $(DEPS) $(TARGET) $(TARGET).elf
+
+-include $(DEPS)
+
+.PHONY: all clean linux unix
