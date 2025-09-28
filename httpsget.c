@@ -13,8 +13,177 @@
 
 char request[65536];
 char response[65536];
-char buffer[4096];
-char obuffer[4096];
+
+/*
+ * Shift_JISの文字かどうかを判定
+ */
+int is_sjis_lead_byte(unsigned char c) {
+    return ((c >= 0x81 && c <= 0x9F) || (c >= 0xE0 && c <= 0xFC));
+}
+
+/*
+ * ブロック要素のHTMLタグかどうかを判定
+ */
+int is_block_element(const char *tag_start) {
+    const char *block_tags[] = {
+        "<div", "<p", "<h1", "<h2", "<h3", "<h4", "<h5", "<h6",
+        "<ul", "<ol", "<li", "<dl", "<dt", "<dd", 
+        "<table", "<tr", "<td", "<th", "<thead", "<tbody", "<tfoot",
+        "<article", "<section", "<header", "<footer", "<nav", "<aside",
+        "<blockquote", "<pre", "<address", "<hr", "<br",
+        "</div>", "</p>", "</h1>", "</h2>", "</h3>", "</h4>", "</h5>", "</h6>",
+        "</ul>", "</ol>", "</li>", "</dl>", "</dt>", "</dd>",
+        "</table>", "</tr>", "</td>", "</th>", "</thead>", "</tbody>", "</tfoot>",
+        "</article>", "</section>", "</header>", "</footer>", "</nav>", "</aside>",
+        "</blockquote>", "</pre>", "</address>", "</hr>", "</br>",
+        NULL
+    };
+    
+    int i;
+    for (i = 0; block_tags[i] != NULL; i++) {
+        int len = strlen(block_tags[i]);
+        if (strncmp(tag_start, block_tags[i], len) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/*
+ * 簡単なHTMLパース処理（Shift_JIS対応）
+ * HTMLタグを除去してプレーンテキストを抽出
+ */
+void parse_html(char *html_content) {
+    unsigned char *src = (unsigned char*)html_content;
+    unsigned char *dst = (unsigned char*)html_content;
+    int in_tag = 0;
+    int in_script = 0;
+    int in_style = 0;
+    int consecutive_spaces = 0;
+    unsigned char *tag_start = NULL;
+    
+    while (*src) {
+        // Shift_JISの2バイト文字の処理
+        if (is_sjis_lead_byte(*src) && *(src + 1)) {
+            if (!in_tag && !in_script && !in_style) {
+                *dst++ = *src;
+                *dst++ = *(src + 1);
+                consecutive_spaces = 0;
+            }
+            src += 2;
+            continue;
+        }
+        
+        // スクリプトタグの検出
+        if (!in_tag && strncmp((char*)src, "<script", 7) == 0) {
+            in_script = 1;
+            in_tag = 1;
+            tag_start = src;
+            src += 7;
+            continue;
+        } else if (in_script && strncmp((char*)src, "</script>", 9) == 0) {
+            in_script = 0;
+            in_tag = 0;
+            src += 9;
+            continue;
+        }
+        
+        // スタイルタグの検出
+        if (!in_tag && strncmp((char*)src, "<style", 6) == 0) {
+            in_style = 1;
+            in_tag = 1;
+            tag_start = src;
+            src += 6;
+            continue;
+        } else if (in_style && strncmp((char*)src, "</style>", 8) == 0) {
+            in_style = 0;
+            in_tag = 0;
+            src += 8;
+            continue;
+        }
+        
+        // タグの開始
+        if (*src == '<' && !in_script && !in_style) {
+            in_tag = 1;
+            tag_start = src;
+        }
+        // タグの終了
+        else if (*src == '>' && in_tag && !in_script && !in_style) {
+            in_tag = 0;
+            
+            // ブロック要素の場合は改行を追加
+            if (tag_start && is_block_element((char*)tag_start)) {
+                // 直前が改行でない場合のみ改行を追加
+                if (dst > (unsigned char*)html_content && *(dst - 1) != '\n') {
+                    *dst++ = '\n';
+                    consecutive_spaces = 0;
+                }
+            }
+            
+            src++;
+            continue;
+        }
+        
+        // タグ内でない場合は文字をコピー
+        if (!in_tag && !in_script && !in_style) {
+            // HTMLエンティティの簡単な変換
+            if (strncmp((char*)src, "&lt;", 4) == 0) {
+                *dst++ = '<';
+                src += 4;
+                consecutive_spaces = 0;
+            } else if (strncmp((char*)src, "&gt;", 4) == 0) {
+                *dst++ = '>';
+                src += 4;
+                consecutive_spaces = 0;
+            } else if (strncmp((char*)src, "&amp;", 5) == 0) {
+                *dst++ = '&';
+                src += 5;
+                consecutive_spaces = 0;
+            } else if (strncmp((char*)src, "&quot;", 6) == 0) {
+                *dst++ = '"';
+                src += 6;
+                consecutive_spaces = 0;
+            } else if (strncmp((char*)src, "&nbsp;", 6) == 0) {
+                *dst++ = ' ';
+                src += 6;
+                consecutive_spaces = 1;
+            } else if (isspace(*src)) {
+                // 連続する空白文字を1つのスペースに変換
+                if (!consecutive_spaces) {
+                    *dst++ = ' ';
+                    consecutive_spaces = 1;
+                }
+                src++;
+            } else {
+                *dst++ = *src++;
+                consecutive_spaces = 0;
+            }
+        } else {
+            src++;
+        }
+    }
+    
+    *dst = '\0';
+}
+
+/*
+ * HTTPレスポンスからヘッダーとボディを分離
+ */
+char* extract_html_body(char *response) {
+    char *body = strstr(response, "\r\n\r\n");
+    if (body) {
+        return body + 4;
+    }
+    
+    body = strstr(response, "\n\n");
+    if (body) {
+        return body + 2;
+    }
+    
+    return response;
+}
+
+/****************************************************************************/
 
 int main(int argc, char **argv)
 {
@@ -27,7 +196,6 @@ int main(int argc, char **argv)
     int bytes_sent, bytes_received;
     int total_received = 0;
     int status_code;
-    char *html_body;
     int i;
 
     // デフォルト値のリセット（オプション処理後）
@@ -157,7 +325,6 @@ int main(int argc, char **argv)
 
     do {
         int res = iconv_u2s((char **)&inbuf, &inbytesleft, (char **)&outbuf, &outbytesleft);
-        printf("iconv result: %d\n", res);
         if (res < 0) {
             inbuf++;
             inbytesleft--;
@@ -165,7 +332,10 @@ int main(int argc, char **argv)
     } while (inbuf < buffer + buffer_size);
     *outbuf = 0;
 
-    printf("%s", sbuffer);
+    char *html_body = extract_html_body((char *)sbuffer);
+
+    parse_html(html_body);
+    printf("%s", html_body);
 
     free(buffer);
     free(sbuffer);
