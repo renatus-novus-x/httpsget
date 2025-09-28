@@ -15,7 +15,7 @@ AXTLS_DIR = axtls
 AXTLS_INCLUDE = axtls-include
 
 INC += -I. -I$(AXTLS_INCLUDE) -I$(AXTLS_DIR)/ssl -I$(AXTLS_DIR)/crypto -Iiconv
-DEFS += -DICONV_ONLY_U2S
+DEFS += -DICONV_ONLY_U2S -DCONFIG_M68K_ASM
 
 SRCS += httpsget.c \
 	iconv/iconv_mini.c
@@ -43,7 +43,7 @@ $(TARGET): $(OBJS)
 	$(LD) -o $@ $^ $(LDFLAGS)
 
 linux unix:
-	$(MAKE) CROSS_COMPILE= LIBS=
+	$(MAKE) CROSS_COMPILE= LIBS= DEFS=-UCONFIG_M68K_ASM
 
 clean:
 	-rm -f $(OBJS) $(TARGET) $(TARGET).elf
