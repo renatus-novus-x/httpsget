@@ -372,25 +372,27 @@ int main(int argc, char **argv)
         help(argv[0]);
     }
 
+    // ソケットの作成
+    client_fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (client_fd < 0) {
+        if (errno == ENOSYS) {
+            fprintf(stderr, "Error: TCP/IP driver is unavailable.\n");
+            return 1;
+        }
+        perror("socket() failed");
+        return 1;
+    }
+
     printf("Connecting to %s:%d%s\n", hostname, port, path);
     
     // ホスト名の解決
     host_entry = gethostbyname(hostname);
     if (host_entry == NULL) {
-        printf("gethostbyname() failed for %s\n", hostname);
+        printf("gethostbyname() failed for %s %d\n", hostname, errno);
         return 1;
     }
     
     printf("Host resolved to: %s\n", inet_ntoa(*(struct in_addr*)host_entry->h_addr_list[0]));
-    
-    // ソケットの作成
-    client_fd = socket(AF_INET, SOCK_STREAM, 0);
-    if (client_fd < 0) {
-        perror("socket() failed");
-        return 1;
-    }
-    
-    printf("Socket created successfully\n");
     
     // サーバーアドレスの設定
     memset(&server_addr, 0, sizeof(server_addr));
@@ -416,13 +418,13 @@ int main(int argc, char **argv)
     SSL_EXTENSIONS *ext = ssl_ext_new();
     SSL *ssl_sock = ssl_client_new(ssl_ctx, client_fd, NULL, 0, ext);
 
+    int r = ssl_handshake_status(ssl_sock);
+    printf("SSL connection %s: ", r == SSL_OK ? "established" : "failed");
 #ifdef __human68k__
     tm2 = _iocs_ontime();
-    printf("Handshake time: %d ms\n", (tm2.sec - tm1.sec) * 10);
+    printf("time=%dms ", (tm2.sec - tm1.sec) * 10);
 #endif
-
-    int r = ssl_handshake_status(ssl_sock);
-    printf("Handshake status: %d\n", r);
+    printf("status=%d\n\n", r);
     if (r != SSL_OK) {
         ssl_free(ssl_sock);
         ssl_ctx_free(ssl_ctx);
@@ -445,18 +447,18 @@ int main(int argc, char **argv)
     printf("%s", request);
     printf("--------------------\n\n");
 
-
     // HTTPリクエストを送信
     bytes_sent = ssl_write(ssl_sock, request, strlen((char *)request));
     if (bytes_sent < 0) {
-        perror("send() failed");
+        printf("ssl_write() failed: %d\n", bytes_sent);
+        ssl_free(ssl_sock);
+        ssl_ctx_free(ssl_ctx);
         close(client_fd);
         return 1;
     }
     
     printf("Sent %d bytes\n", bytes_sent);
-    printf("Receiving HTTP response...\n\n");
-
+    printf("Receiving HTTP response");
 
     // HTTPレスポンスを受信してバッファに蓄積
     memset(response, 0, sizeof(response));
@@ -472,7 +474,6 @@ int main(int argc, char **argv)
     while (1) {
         uint8_t *ptr;
         res = ssl_read(ssl_sock, &ptr);
-//        printf("Received %d bytes\n\n", res);
         if (res < 0) {
             break;
         }
@@ -485,15 +486,23 @@ int main(int argc, char **argv)
         putchar('.');
         fflush(stdout);
     }
-    putchar('\n');
+    printf("\n\n");
+
+    if (res != SSL_CLOSE_NOTIFY && res != SSL_ERROR_CONN_LOST) {
+        printf("ssl_read() failed: %d\n", res);
+        free(buffer);
+        ssl_free(ssl_sock);
+        ssl_ctx_free(ssl_ctx);
+        close(client_fd);
+        return 1;
+    }
 
     ssl_free(ssl_sock);
     ssl_ctx_free(ssl_ctx);
+    close(client_fd);
 
     // HTML実体参照をデコード
     decode_html_entities((char *)buffer);
-
-//    printf("%s", buffer);
 
     uint8_t *sbuffer = malloc(buffer_size);
 
@@ -513,7 +522,11 @@ int main(int argc, char **argv)
 
     char *html_body = extract_html_body((char *)sbuffer);
 
-    fwrite(sbuffer, 1, html_body - (char *)sbuffer, stdout);
+    if (show_header) {
+        printf("--------------------\n");
+        fwrite(sbuffer, 1, html_body - (char *)sbuffer, stdout);
+        printf("--------------------\n\n");
+    }
 
     parse_html(html_body);
     printf("%s", html_body);
