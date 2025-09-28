@@ -10,6 +10,9 @@
 #include <ctype.h>
 #include "ssl.h"
 #include "iconv/iconv_mini.h"
+#ifdef __human68k__
+#include <x68k/iocs.h>
+#endif
 
 char request[65536];
 char response[65536];
@@ -350,15 +353,28 @@ int main(int argc, char **argv)
     
     printf("Connected to server successfully\n");
 
+#ifdef __human68k__
+    struct iocs_time tm1, tm2;
+    tm1 = _iocs_ontime();
+#endif
 
     SSL_CTX *ssl_ctx = ssl_ctx_new(SSL_SERVER_VERIFY_LATER, SSL_DEFAULT_CLNT_SESS);
     SSL_EXTENSIONS *ext = ssl_ext_new();
     SSL *ssl_sock = ssl_client_new(ssl_ctx, client_fd, NULL, 0, ext);
 
+#ifdef __human68k__
+    tm2 = _iocs_ontime();
+    printf("Handshake time: %d ms\n", (tm2.sec - tm1.sec) * 10);
+#endif
+
     int r = ssl_handshake_status(ssl_sock);
     printf("Handshake status: %d\n", r);
-
-
+    if (r != SSL_OK) {
+        ssl_free(ssl_sock);
+        ssl_ctx_free(ssl_ctx);
+        close(client_fd);
+        return 1;
+    }
 
     // HTTP GETリクエストの作成
     snprintf(request, sizeof(request),
@@ -414,10 +430,16 @@ int main(int argc, char **argv)
             buffer = realloc(buffer, buffer_size);
             strcat(buffer, ptr);
         }
+        putchar('.');
+        fflush(stdout);
     }
+    putchar('\n');
 
     ssl_free(ssl_sock);
     ssl_ctx_free(ssl_ctx);
+
+    // HTML実体参照をデコード
+    decode_html_entities((char *)buffer);
 
 //    printf("%s", buffer);
 
@@ -438,9 +460,6 @@ int main(int argc, char **argv)
     *outbuf = 0;
 
     char *html_body = extract_html_body((char *)sbuffer);
-
-    // HTML実体参照をデコード
-    decode_html_entities((char *)sbuffer);
 
     fwrite(sbuffer, 1, html_body - (char *)sbuffer, stdout);
 
