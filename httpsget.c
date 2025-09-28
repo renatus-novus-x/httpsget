@@ -119,26 +119,56 @@ int main(int argc, char **argv)
     memset(response, 0, sizeof(response));
     total_received = 0;
     
-//    bytes_received = recv(client_fd, buffer, sizeof(buffer), 0);
-    uint8_t *ptr;
+
+    uint8_t *buffer;
+    size_t buffer_size;
+
+    buffer = malloc(1);
+    *buffer = 0;
+    buffer_size = 1;
 
     int res;
     while (1) {
+        uint8_t *ptr;
         res = ssl_read(ssl_sock, &ptr);
+//        printf("Received %d bytes\n\n", res);
         if (res < 0) {
             break;
         }
-//        printf("Received %d bytes\n", res);
-        uint8_t *p = ptr;
-        size_t len = res;
-        uint8_t *op = (uint8_t *)obuffer;
-        size_t olen = sizeof(obuffer);
-        iconv_u2s((char **)&p, &len, (char **)&op, &olen);
-        fwrite(obuffer, 1, sizeof(obuffer) - olen, stdout);
+
+        if (res > 0) {
+            buffer_size += res;
+            buffer = realloc(buffer, buffer_size);
+            strcat(buffer, ptr);
+        }
     }
 
     ssl_free(ssl_sock);
     ssl_ctx_free(ssl_ctx);
+
+//    printf("%s", buffer);
+
+    uint8_t *sbuffer = malloc(buffer_size);
+
+    uint8_t *inbuf = buffer;
+    size_t inbytesleft = buffer_size;
+    uint8_t *outbuf = sbuffer;
+    size_t outbytesleft = buffer_size;
+
+    do {
+        int res = iconv_u2s((char **)&inbuf, &inbytesleft, (char **)&outbuf, &outbytesleft);
+        printf("iconv result: %d\n", res);
+        if (res < 0) {
+            inbuf++;
+            inbytesleft--;
+        }
+    } while (inbuf < buffer + buffer_size);
+    *outbuf = 0;
+
+    printf("%s", sbuffer);
+
+    free(buffer);
+    free(sbuffer);
 
     return 0;
 }
