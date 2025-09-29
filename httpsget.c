@@ -295,10 +295,14 @@ char* extract_html_body(char *response) {
 
 /****************************************************************************/
 
+#ifndef GIT_REPO_VERSION
+#define GIT_REPO_VERSION "unknown"
+#endif
+
 void help(const char *name)
 {
     printf(
-        "httpsget.x - HTTPS simple client for X68000\n"
+        "httpsget.x - HTTPS simple client for X68000 version " GIT_REPO_VERSION "\n"
         "Usage: %s [options] [URL]\n"
         "Options:\n"
         "  -h, --help           Show this help message and exit\n"

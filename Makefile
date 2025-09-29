@@ -30,7 +30,10 @@ CROSS_COMPILE ?= m68k-xelf-
 CC = $(CROSS_COMPILE)gcc
 LD = $(CC)
 
-CFLAGS = -Wall -O2 -g $(INC) $(DEFS) -MMD -MP
+GIT_REPO_VERSION=$(shell git describe --tags --always)
+
+CFLAGS = -Wall -O3 -g $(INC) $(DEFS) -MMD -MP
+CFLAGS += -DGIT_REPO_VERSION=\"$(GIT_REPO_VERSION)\"
 LDFLAGS = $(LIBS)
 LIBS = -lsocket
 
@@ -75,7 +78,11 @@ linux unix:
 	$(MAKE) CROSS_COMPILE= LIBS= DEFS=-UCONFIG_M68K_ASM
 
 clean:
-	-rm -f $(OBJS) $(DEPS) $(TARGET) $(TARGET).elf
+	-rm -f $(OBJS) $(DEPS) $(TARGET) $(TARGET).elf README.txt
+
+release: clean all
+	./md2txtconv.py README.md
+	zip httpsget-$(GIT_REPO_VERSION).zip README.txt httpsget.x
 
 -include $(DEPS)
 
