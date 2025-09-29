@@ -2,3 +2,5 @@
 *.d
 *.x
 *.x.elf
+*.zip
+README.txt
