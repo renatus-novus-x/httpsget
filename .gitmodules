@@ -2,3 +2,6 @@
 	path = axtls
 	url = https://github.com/yunkya2/axtls-x68k.git
 	branch = axtls-x68k
+[submodule "iconv_mini"]
+	path = iconv_mini
+	url = https://github.com/yunkya2/iconv_mini.git
