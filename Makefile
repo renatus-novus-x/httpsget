@@ -40,11 +40,11 @@ LIBS = -lsocket
 AXTLS_DIR = axtls
 AXTLS_INCLUDE = axtls-include
 
-INC += -I. -I$(AXTLS_INCLUDE) -I$(AXTLS_DIR)/ssl -I$(AXTLS_DIR)/crypto -Iiconv
+INC += -I. -I$(AXTLS_INCLUDE) -I$(AXTLS_DIR)/ssl -I$(AXTLS_DIR)/crypto -Iiconv_mini
 DEFS += -DICONV_ONLY_U2S -DCONFIG_M68K_ASM
 
 SRCS += httpsget.c \
-	iconv/iconv_mini.c
+	iconv_mini/iconv_mini.c
 
 $(AXTLS_DIR)/%.o: CFLAGS += -Wno-all
 

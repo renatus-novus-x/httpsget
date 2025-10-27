@@ -33,7 +33,7 @@
 #include <errno.h>
 #include <ctype.h>
 #include "ssl.h"
-#include "iconv/iconv_mini.h"
+#include "iconv_mini.h"
 #ifdef __human68k__
 #include <x68k/dos.h>
 #include <x68k/iocs.h>
