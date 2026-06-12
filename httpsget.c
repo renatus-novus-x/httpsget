@@ -39,6 +39,10 @@
 #include <x68k/iocs.h>
 #endif
 
+#ifndef SOCK_STREAM_TLS
+#define SOCK_STREAM_TLS     (SOCK_STREAM + 8)
+#endif
+
 uint8_t request[65536];
 uint8_t response[65536 * 8];
 
@@ -383,7 +387,14 @@ int main(int argc, char **argv)
     }
 
     // ソケットの作成
-    client_fd = socket(AF_INET, SOCK_STREAM, 0);
+    client_fd =-1;
+    if (!http_mode) {   // httpsの場合、TLS対応ソケットを作成できるか試してみる
+        client_fd = socket(AF_INET, SOCK_STREAM_TLS, 0);
+        http_mode = 1;  // TLS処理をソケット側でやってくれるのでhttpと同じ扱いにする
+    }
+    if (client_fd < 0) {
+        client_fd = socket(AF_INET, SOCK_STREAM, 0);
+    }
     if (client_fd < 0) {
         if (errno == ENOSYS) {
             fprintf(stderr, "Error: TCP/IP driver is unavailable.\n");
